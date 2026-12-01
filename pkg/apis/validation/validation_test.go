@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
+	"github.com/onsi/gomega/types"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 
@@ -175,19 +176,13 @@ var _ = Describe("Validation", func() {
 				machineProviderConfig.Spec.ImageID = ""
 				machineProviderConfig.Spec.ImageName = "image\nname"
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.imageName"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.imageName")))
 			})
 
 			It("should fail if imageID is not a valid UUID", func() {
 				machineProviderConfig.Spec.ImageID = "not-a-uuid"
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.imageID"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.imageID")))
 			})
 
 			It("should pass if imageID is a valid UUID", func() {
@@ -200,28 +195,19 @@ var _ = Describe("Validation", func() {
 			It("should fail if flavorName contains control characters", func() {
 				machineProviderConfig.Spec.FlavorName = "flavor\x00name"
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.flavorName"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.flavorName")))
 			})
 
 			It("should fail if rootDiskType contains control characters", func() {
 				machineProviderConfig.Spec.RootDiskType = ptr.To("type\nwith\nnewlines")
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.rootDiskType"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.rootDiskType")))
 			})
 
 			It("should fail if serverGroupID is not a valid UUID", func() {
 				machineProviderConfig.Spec.ServerGroupID = ptr.To("not-a-uuid")
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.serverGroupID"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.serverGroupID")))
 			})
 
 			It("should pass if serverGroupID is a valid UUID", func() {
@@ -240,10 +226,7 @@ var _ = Describe("Validation", func() {
 					fmt.Sprintf("%s-foo", ServerTagRolePrefix):    "1",
 				}
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.tags"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
 			})
 
 			It("should fail if two role-prefix tag keys are present", func() {
@@ -254,10 +237,7 @@ var _ = Describe("Validation", func() {
 					fmt.Sprintf("%s-bar", ServerTagRolePrefix):    "2",
 				}
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.tags"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
 			})
 
 			It("should not match a key that only contains the prefix but does not start with it", func() {
@@ -279,10 +259,7 @@ var _ = Describe("Validation", func() {
 					"bad\x00key": "value",
 				}
 				err := validateMachineProviderConfig(machineProviderConfig)
-				Expect(err).To(ContainElement(PointTo(MatchFields(IgnoreExtras, Fields{
-					"Type":  BeEquivalentTo("FieldValueInvalid"),
-					"Field": Equal("spec.tags"),
-				}))))
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
 			})
 		})
 		Context("#KeyName", func() {
@@ -437,3 +414,11 @@ var _ = Describe("Validation", func() {
 		})
 	})
 })
+
+// invalidFieldErr returns a matcher that checks a *field.Error has FieldValueInvalid type for the given field path.
+func invalidFieldErr(fieldPath string) types.GomegaMatcher {
+	return PointTo(MatchFields(IgnoreExtras, Fields{
+		"Type":  BeEquivalentTo("FieldValueInvalid"),
+		"Field": Equal(fieldPath),
+	}))
+}
