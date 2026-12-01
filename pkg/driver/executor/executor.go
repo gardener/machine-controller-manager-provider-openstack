@@ -606,10 +606,10 @@ func (ex *Executor) getOrCreatePort(ctx context.Context, machineName string) (st
 		return "", err
 	}
 
-	searchClusterName, searchNodeRole, ok := findMandatoryTags(ex.Config.Spec.Tags)
-	if !ok {
-		klog.Warningf("operation can not proceed: cluster/role tags are missing")
-		return "", fmt.Errorf("operation can not proceed: cluster/role tags are missing")
+	searchClusterName, searchNodeRole, err := findMandatoryTags(ex.Config.Spec.Tags)
+	if err != nil {
+		klog.Warningf("operation can not proceed: %v", err)
+		return "", err
 	}
 
 	portTags := []string{searchClusterName, searchNodeRole}
@@ -704,10 +704,10 @@ func (ex *Executor) GetMachineByID(ctx context.Context, serverID string) (*serve
 		return nil, err
 	}
 
-	searchClusterName, searchNodeRole, ok := findMandatoryTags(ex.Config.Spec.Tags)
-	if !ok {
-		klog.Warningf("operation can not proceed: cluster/role tags are missing")
-		return nil, fmt.Errorf("operation can not proceed: cluster/role tags are missing")
+	searchClusterName, searchNodeRole, err := findMandatoryTags(ex.Config.Spec.Tags)
+	if err != nil {
+		klog.Warningf("operation can not proceed: %v", err)
+		return nil, err
 	}
 
 	if _, nameOk := server.Metadata[searchClusterName]; nameOk {
@@ -727,10 +727,10 @@ func (ex *Executor) GetMachineByID(ctx context.Context, serverID string) (*serve
 // to store tags in a respective field and do a server-side filtering. To avoid incompatibility with older versions
 // we will continue making the filtering clientside.
 func (ex *Executor) getMachineByName(ctx context.Context, machineName string) (*servers.Server, error) {
-	searchClusterName, searchNodeRole, ok := findMandatoryTags(ex.Config.Spec.Tags)
-	if !ok {
-		klog.Warningf("getMachineByName operation can not proceed: cluster/role tags are missing for machine [Name=%q]", machineName)
-		return nil, fmt.Errorf("getMachineByName operation can not proceed: cluster/role tags are missing for machine [Name=%q]", machineName)
+	searchClusterName, searchNodeRole, err := findMandatoryTags(ex.Config.Spec.Tags)
+	if err != nil {
+		klog.Warningf("getMachineByName operation can not proceed for machine [Name=%q]: %v", machineName, err)
+		return nil, err
 	}
 
 	listedServers, err := ex.Compute.ListServers(ctx, &servers.ListOpts{
@@ -778,10 +778,10 @@ func (ex *Executor) ListMachines(ctx context.Context) (map[string]string, error)
 
 // ListServers lists all servers with the appropriate tags.
 func (ex *Executor) listServers(ctx context.Context) ([]servers.Server, error) {
-	searchClusterName, searchNodeRole, ok := findMandatoryTags(ex.Config.Spec.Tags)
-	if !ok {
-		klog.Warningf("list operation can not proceed: cluster/role tags are missing")
-		return nil, fmt.Errorf("list operation can not proceed: cluster/role tags are missing")
+	searchClusterName, searchNodeRole, err := findMandatoryTags(ex.Config.Spec.Tags)
+	if err != nil {
+		klog.Warningf("listServers cannot proceed: %v", err)
+		return nil, err
 	}
 
 	allServers, err := ex.Compute.ListServers(ctx, &servers.ListOpts{})

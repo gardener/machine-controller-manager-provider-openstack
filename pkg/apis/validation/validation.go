@@ -7,8 +7,10 @@ package validation
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
+	"github.com/google/uuid"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
@@ -39,15 +41,42 @@ func validateMachineProviderConfig(providerConfig *openstack.MachineProviderConf
 		}
 	}
 
+	if providerConfig.Spec.ImageID != "" {
+		if _, err := uuid.Parse(providerConfig.Spec.ImageID); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("imageID"), providerConfig.Spec.ImageID, "ImageID must be a valid UUID"))
+		}
+	}
+
+	if providerConfig.Spec.ImageName != "" && !isPrintableASCII(providerConfig.Spec.ImageName) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("imageName"), providerConfig.Spec.ImageName, "ImageName must contain only printable characters"))
+	}
+
 	if providerConfig.Spec.Region == "" {
 		allErrs = append(allErrs, field.Required(fldPath.Child("region"), "Region is required"))
+	} else if !isPrintableASCII(providerConfig.Spec.Region) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("region"), providerConfig.Spec.Region, "Region must contain only printable characters"))
 	}
+
 	if providerConfig.Spec.FlavorName == "" {
 		allErrs = append(allErrs, field.Required(fldPath.Child("flavorName"), "Flavor is required"))
+	} else if !isPrintableASCII(providerConfig.Spec.FlavorName) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("flavorName"), providerConfig.Spec.FlavorName, "FlavorName must contain only printable characters"))
 	}
+
 	if providerConfig.Spec.AvailabilityZone == "" {
 		allErrs = append(allErrs, field.Required(fldPath.Child("availabilityZone"), "AvailabilityZone name is required"))
+	} else if !isPrintableASCII(providerConfig.Spec.AvailabilityZone) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("availabilityZone"), providerConfig.Spec.AvailabilityZone, "AvailabilityZone must contain only printable characters"))
 	}
+
+	if providerConfig.Spec.KeyName != "" && !isPrintableASCII(providerConfig.Spec.KeyName) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("keyName"), providerConfig.Spec.KeyName, "KeyName must contain only printable characters"))
+	}
+
+	if providerConfig.Spec.NetworkID != "" && !isPrintableASCII(providerConfig.Spec.NetworkID) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("networkID"), providerConfig.Spec.NetworkID, "NetworkID must contain only printable characters"))
+	}
+
 	if providerConfig.Spec.NetworkID != "" && len(providerConfig.Spec.Networks) > 0 {
 		allErrs = append(allErrs, field.Forbidden(fldPath.Child("networks"), "\"networks\" list should not be specified along with \"providerConfig.Spec.NetworkID\""))
 	}
@@ -60,8 +89,16 @@ func validateMachineProviderConfig(providerConfig *openstack.MachineProviderConf
 	if providerConfig.Spec.RootDiskSize < 0 {
 		allErrs = append(allErrs, field.Required(fldPath.Child("rootDiskSize"), "RootDiskSize can not be negative"))
 	}
+	if providerConfig.Spec.RootDiskType != nil && !isPrintableASCII(*providerConfig.Spec.RootDiskType) {
+		allErrs = append(allErrs, field.Invalid(fldPath.Child("rootDiskType"), *providerConfig.Spec.RootDiskType, "RootDiskType must contain only printable characters"))
+	}
 	if providerConfig.Spec.RootDiskAvailabilityZone != nil && providerConfig.Spec.RootDiskType == nil {
 		allErrs = append(allErrs, field.Forbidden(fldPath.Child("rootDiskAvailabilityZone"), "\"rootDiskAvailabilityZone\" can only be set together with \"rootDiskType\""))
+	}
+	if providerConfig.Spec.ServerGroupID != nil {
+		if _, err := uuid.Parse(*providerConfig.Spec.ServerGroupID); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("serverGroupID"), *providerConfig.Spec.ServerGroupID, "ServerGroupID must be a valid UUID"))
+		}
 	}
 
 	allErrs = append(allErrs, validateNetworks(providerConfig.Spec.Networks, providerConfig.Spec.PodNetworkCidr, providerConfig.Spec.PodNetworkCIDRs, field.NewPath("spec.networks"))...)
@@ -93,19 +130,34 @@ func validateClassSpecTags(tags map[string]string, fldPath *field.Path) field.Er
 	allErrs := field.ErrorList{}
 	clusterName := ""
 	nodeRole := ""
+	clusterTagCount := 0
+	nodeRoleTagCount := 0
 
-	for key := range tags {
-		if strings.Contains(key, ServerTagClusterPrefix) {
+	for key, value := range tags {
+		if !isPrintableASCII(key) {
+			allErrs = append(allErrs, field.Invalid(fldPath, key, "tag key must contain only printable characters"))
+		}
+		if !isPrintableASCII(value) {
+			allErrs = append(allErrs, field.Invalid(fldPath, value, "tag value must contain only printable characters"))
+		}
+		if strings.HasPrefix(key, ServerTagClusterPrefix) {
 			clusterName = key
-		} else if strings.Contains(key, ServerTagRolePrefix) {
+			clusterTagCount++
+		} else if strings.HasPrefix(key, ServerTagRolePrefix) {
 			nodeRole = key
+			nodeRoleTagCount++
 		}
 	}
 
-	if clusterName == "" {
+	if clusterTagCount > 1 {
+		allErrs = append(allErrs, field.Invalid(fldPath, clusterName, fmt.Sprintf("at most one tag with prefix %q is allowed", ServerTagClusterPrefix)))
+	} else if clusterName == "" {
 		allErrs = append(allErrs, field.Required(fldPath, fmt.Sprintf("Tag required of the form %s****", ServerTagClusterPrefix)))
 	}
-	if nodeRole == "" {
+
+	if nodeRoleTagCount > 1 {
+		allErrs = append(allErrs, field.Invalid(fldPath, nodeRole, fmt.Sprintf("at most one tag with prefix %q is allowed", ServerTagRolePrefix)))
+	} else if nodeRole == "" {
 		allErrs = append(allErrs, field.Required(fldPath, fmt.Sprintf("Tag required of the form %s****", ServerTagRolePrefix)))
 	}
 
@@ -194,4 +246,10 @@ func isEmptyStringByteSlice(b []byte) bool {
 	}
 
 	return false
+}
+
+var printableASCII = regexp.MustCompile(`^[[:print:]]*$`)
+
+func isPrintableASCII(s string) bool {
+	return printableASCII.MatchString(s)
 }

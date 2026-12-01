@@ -43,22 +43,35 @@ func isEmptyString(ptr *string) bool {
 	return false
 }
 
-func findMandatoryTags(tags map[string]string) (string, string, bool) {
+// findMandatoryTags extracts the unique cluster and node-role tag keys from tags.
+// It returns an error if either key is absent or if more than one key shares the same prefix,
+// which would make server-list filtering (done by callers) ambiguous.
+func findMandatoryTags(tags map[string]string) (string, string, error) {
 	var (
 		searchClusterName = ""
 		searchNodeRole    = ""
+		clusterTagCount   = 0
+		nodeRoleTagCount  = 0
 	)
 
 	for key := range tags {
-		if strings.Contains(key, cloudprovider.ServerTagClusterPrefix) {
+		if strings.HasPrefix(key, cloudprovider.ServerTagClusterPrefix) {
 			searchClusterName = key
-		} else if strings.Contains(key, cloudprovider.ServerTagRolePrefix) {
+			clusterTagCount++
+		} else if strings.HasPrefix(key, cloudprovider.ServerTagRolePrefix) {
 			searchNodeRole = key
+			nodeRoleTagCount++
 		}
 	}
 
-	if searchNodeRole == "" || searchClusterName == "" {
-		return searchClusterName, searchNodeRole, false
+	if clusterTagCount > 1 {
+		return "", "", fmt.Errorf("operation can not proceed: multiple cluster tags found")
 	}
-	return searchClusterName, searchNodeRole, true
+	if nodeRoleTagCount > 1 {
+		return "", "", fmt.Errorf("operation can not proceed: multiple node role tags found")
+	}
+	if searchClusterName == "" || searchNodeRole == "" {
+		return "", "", fmt.Errorf("operation can not proceed: cluster/role tags are missing")
+	}
+	return searchClusterName, searchNodeRole, nil
 }
