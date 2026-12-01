@@ -263,9 +263,9 @@ var _ = Describe("Validation", func() {
 			It("should not match a key that only contains the prefix but does not start with it", func() {
 				spec := &machineProviderConfig.Spec
 				spec.Tags = map[string]string{
-					fmt.Sprintf("%s-foo", ServerTagClusterPrefix):                "1",
-					fmt.Sprintf("%s-foo", ServerTagRolePrefix):                   "1",
-					fmt.Sprintf("extra-%s-foo", ServerTagClusterPrefix):          "2",
+					fmt.Sprintf("%s-foo", ServerTagClusterPrefix):       "1",
+					fmt.Sprintf("%s-foo", ServerTagRolePrefix):          "1",
+					fmt.Sprintf("extra-%s-foo", ServerTagClusterPrefix): "2",
 				}
 				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
 				Expect(err).ToNot(HaveOccurred())
