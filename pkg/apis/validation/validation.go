@@ -18,12 +18,6 @@ import (
 	"github.com/gardener/machine-controller-manager-provider-openstack/pkg/apis/openstack"
 )
 
-var printableASCII = regexp.MustCompile(`^[[:print:]]*$`)
-
-func isPrintableASCII(s string) bool {
-	return printableASCII.MatchString(s)
-}
-
 // ValidateRequest validates a request received by the OpenStack driver.
 func ValidateRequest(providerConfig *openstack.MachineProviderConfig, secret *corev1.Secret) error {
 	allErrs := field.ErrorList{}
@@ -252,4 +246,10 @@ func isEmptyStringByteSlice(b []byte) bool {
 	}
 
 	return false
+}
+
+var printableASCII = regexp.MustCompile(`^[[:print:]]*$`)
+
+func isPrintableASCII(s string) bool {
+	return printableASCII.MatchString(s)
 }
