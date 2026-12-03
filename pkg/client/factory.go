@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/config"
@@ -111,6 +112,10 @@ func newAuthenticatedProviderClientFromCredentials(ctx context.Context, credenti
 	if err != nil {
 		return nil, fmt.Errorf("failed to create provider client: %w", err)
 	}
+
+	// Refresh the token before it expires so requests do not hit a 401 at
+	// the token lifetime boundary.
+	provider.ReauthBeforeTokenExpiration = 30 * time.Minute
 
 	provider.UserAgent.Prepend("Machine Controller Provider Openstack")
 
