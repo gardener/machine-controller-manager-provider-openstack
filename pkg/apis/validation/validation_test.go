@@ -204,6 +204,26 @@ var _ = Describe("Validation", func() {
 				Expect(err).To(ContainElement(invalidFieldErr("spec.rootDiskType")))
 			})
 
+			It("should pass if rootDiskType contains only printable characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast-ssd 01")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if rootDiskAvailabilityZone contains control characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast")
+				machineProviderConfig.Spec.RootDiskAvailabilityZone = ptr.To("nova\nzone")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.rootDiskAvailabilityZone")))
+			})
+
+			It("should pass if rootDiskAvailabilityZone contains only printable characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast")
+				machineProviderConfig.Spec.RootDiskAvailabilityZone = ptr.To("nova-zone-1")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
 			It("should fail if serverGroupID is not a valid UUID", func() {
 				machineProviderConfig.Spec.ServerGroupID = ptr.To("not-a-uuid")
 				err := validateMachineProviderConfig(machineProviderConfig)
