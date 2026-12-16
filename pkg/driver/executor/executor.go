@@ -608,7 +608,7 @@ func (ex *Executor) getOrCreatePort(ctx context.Context, machineName string) (st
 
 	searchClusterName, searchNodeRole, err := findMandatoryTags(ex.Config.Spec.Tags)
 	if err != nil {
-		klog.Warningf("operation can not proceed: %v", err)
+		klog.Warningf("%v", err)
 		return "", err
 	}
 

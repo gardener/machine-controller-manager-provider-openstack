@@ -42,7 +42,7 @@ func validateMachineProviderConfig(providerConfig *openstack.MachineProviderConf
 	}
 
 	if providerConfig.Spec.ImageID != "" {
-		if _, err := uuid.Parse(providerConfig.Spec.ImageID); err != nil {
+		if err := uuid.Validate(providerConfig.Spec.ImageID); err != nil {
 			allErrs = append(allErrs, field.Invalid(fldPath.Child("imageID"), providerConfig.Spec.ImageID, "ImageID must be a valid UUID"))
 		}
 	}
@@ -92,11 +92,16 @@ func validateMachineProviderConfig(providerConfig *openstack.MachineProviderConf
 	if providerConfig.Spec.RootDiskType != nil && !isPrintableASCII(*providerConfig.Spec.RootDiskType) {
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("rootDiskType"), *providerConfig.Spec.RootDiskType, "RootDiskType must contain only printable characters"))
 	}
-	if providerConfig.Spec.RootDiskAvailabilityZone != nil && providerConfig.Spec.RootDiskType == nil {
-		allErrs = append(allErrs, field.Forbidden(fldPath.Child("rootDiskAvailabilityZone"), "\"rootDiskAvailabilityZone\" can only be set together with \"rootDiskType\""))
+	if providerConfig.Spec.RootDiskAvailabilityZone != nil {
+		if !isPrintableASCII(*providerConfig.Spec.RootDiskAvailabilityZone) {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("rootDiskAvailabilityZone"), *providerConfig.Spec.RootDiskAvailabilityZone, "RootDiskAvailabilityZone must contain only printable characters"))
+		}
+		if providerConfig.Spec.RootDiskType == nil {
+			allErrs = append(allErrs, field.Forbidden(fldPath.Child("rootDiskAvailabilityZone"), "\"rootDiskAvailabilityZone\" can only be set together with \"rootDiskType\""))
+		}
 	}
 	if providerConfig.Spec.ServerGroupID != nil {
-		if _, err := uuid.Parse(*providerConfig.Spec.ServerGroupID); err != nil {
+		if err := uuid.Validate(*providerConfig.Spec.ServerGroupID); err != nil {
 			allErrs = append(allErrs, field.Invalid(fldPath.Child("serverGroupID"), *providerConfig.Spec.ServerGroupID, "ServerGroupID must be a valid UUID"))
 		}
 	}
