@@ -235,6 +235,42 @@ var _ = Describe("Validation", func() {
 				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
 				Expect(err).ToNot(HaveOccurred())
 			})
+
+			It("should fail if a securityGroup contains control characters", func() {
+				machineProviderConfig.Spec.SecurityGroups = []string{"default", "bad\ngroup"}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.securityGroups[1]")))
+			})
+
+			It("should pass if securityGroups contain only printable characters", func() {
+				machineProviderConfig.Spec.SecurityGroups = []string{"default", "my-sg 01"}
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if subnetID is not a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetID = ptr.To("not-a-uuid")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.subnetID")))
+			})
+
+			It("should pass if subnetID is a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetID = ptr.To("550e8400-e29b-41d4-a716-446655440000")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if an entry in subnetIDs is not a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetIDs = []string{"550e8400-e29b-41d4-a716-446655440000", "not-a-uuid"}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.subnetIDs[1]")))
+			})
+
+			It("should pass if all subnetIDs are valid UUIDs", func() {
+				machineProviderConfig.Spec.SubnetIDs = []string{"550e8400-e29b-41d4-a716-446655440000", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"}
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
 		})
 
 		Context("#Tags multiplicity", func() {

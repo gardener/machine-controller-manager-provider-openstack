@@ -73,8 +73,26 @@ func validateMachineProviderConfig(providerConfig *openstack.MachineProviderConf
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("keyName"), providerConfig.Spec.KeyName, "KeyName must contain only printable characters"))
 	}
 
+	for i, sg := range providerConfig.Spec.SecurityGroups {
+		if !isPrintableASCII(sg) {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("securityGroups").Index(i), sg, "SecurityGroup must contain only printable characters"))
+		}
+	}
+
 	if providerConfig.Spec.NetworkID != "" && !isPrintableASCII(providerConfig.Spec.NetworkID) {
 		allErrs = append(allErrs, field.Invalid(fldPath.Child("networkID"), providerConfig.Spec.NetworkID, "NetworkID must contain only printable characters"))
+	}
+
+	if providerConfig.Spec.SubnetID != nil {
+		if err := uuid.Validate(*providerConfig.Spec.SubnetID); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("subnetID"), *providerConfig.Spec.SubnetID, "SubnetID must be a valid UUID"))
+		}
+	}
+
+	for i, subnetID := range providerConfig.Spec.SubnetIDs {
+		if err := uuid.Validate(subnetID); err != nil {
+			allErrs = append(allErrs, field.Invalid(fldPath.Child("subnetIDs").Index(i), subnetID, "SubnetID must be a valid UUID"))
+		}
 	}
 
 	if providerConfig.Spec.NetworkID != "" && len(providerConfig.Spec.Networks) > 0 {
