@@ -10,6 +10,7 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	. "github.com/onsi/gomega/gstruct"
+	"github.com/onsi/gomega/types"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 
@@ -26,7 +27,7 @@ var _ = Describe("Validation", func() {
 		BeforeEach(func() {
 			machineProviderConfig = &api.MachineProviderConfig{
 				Spec: api.MachineProviderConfigSpec{
-					ImageID:          "imageID",
+					ImageID:          "550e8400-e29b-41d4-a716-446655440000",
 					ImageName:        "imageName",
 					Region:           "region",
 					AvailabilityZone: "zone",
@@ -170,6 +171,153 @@ var _ = Describe("Validation", func() {
 			})
 		})
 
+		Context("#Charset and UUID validation", func() {
+			It("should fail if imageName contains control characters", func() {
+				machineProviderConfig.Spec.ImageID = ""
+				machineProviderConfig.Spec.ImageName = "image\nname"
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.imageName")))
+			})
+
+			It("should fail if imageID is not a valid UUID", func() {
+				machineProviderConfig.Spec.ImageID = "not-a-uuid"
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.imageID")))
+			})
+
+			It("should pass if imageID is a valid UUID", func() {
+				machineProviderConfig.Spec.ImageID = "550e8400-e29b-41d4-a716-446655440000"
+				machineProviderConfig.Spec.ImageName = ""
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if flavorName contains control characters", func() {
+				machineProviderConfig.Spec.FlavorName = "flavor\x00name"
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.flavorName")))
+			})
+
+			It("should fail if rootDiskType contains control characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("type\nwith\nnewlines")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.rootDiskType")))
+			})
+
+			It("should pass if rootDiskType contains only printable characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast-ssd 01")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if rootDiskAvailabilityZone contains control characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast")
+				machineProviderConfig.Spec.RootDiskAvailabilityZone = ptr.To("nova\nzone")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.rootDiskAvailabilityZone")))
+			})
+
+			It("should pass if rootDiskAvailabilityZone contains only printable characters", func() {
+				machineProviderConfig.Spec.RootDiskType = ptr.To("fast")
+				machineProviderConfig.Spec.RootDiskAvailabilityZone = ptr.To("nova-zone-1")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if serverGroupID is not a valid UUID", func() {
+				machineProviderConfig.Spec.ServerGroupID = ptr.To("not-a-uuid")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.serverGroupID")))
+			})
+
+			It("should pass if serverGroupID is a valid UUID", func() {
+				machineProviderConfig.Spec.ServerGroupID = ptr.To("550e8400-e29b-41d4-a716-446655440000")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if a securityGroup contains control characters", func() {
+				machineProviderConfig.Spec.SecurityGroups = []string{"default", "bad\ngroup"}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.securityGroups[1]")))
+			})
+
+			It("should pass if securityGroups contain only printable characters", func() {
+				machineProviderConfig.Spec.SecurityGroups = []string{"default", "my-sg 01"}
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if subnetID is not a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetID = ptr.To("not-a-uuid")
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.subnetID")))
+			})
+
+			It("should pass if subnetID is a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetID = ptr.To("550e8400-e29b-41d4-a716-446655440000")
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if an entry in subnetIDs is not a valid UUID", func() {
+				machineProviderConfig.Spec.SubnetIDs = []string{"550e8400-e29b-41d4-a716-446655440000", "not-a-uuid"}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.subnetIDs[1]")))
+			})
+
+			It("should pass if all subnetIDs are valid UUIDs", func() {
+				machineProviderConfig.Spec.SubnetIDs = []string{"550e8400-e29b-41d4-a716-446655440000", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"}
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+		})
+
+		Context("#Tags multiplicity", func() {
+			It("should fail if two cluster-prefix tag keys are present", func() {
+				spec := &machineProviderConfig.Spec
+				spec.Tags = map[string]string{
+					fmt.Sprintf("%s-foo", ServerTagClusterPrefix): "1",
+					fmt.Sprintf("%s-bar", ServerTagClusterPrefix): "2",
+					fmt.Sprintf("%s-foo", ServerTagRolePrefix):    "1",
+				}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
+			})
+
+			It("should fail if two role-prefix tag keys are present", func() {
+				spec := &machineProviderConfig.Spec
+				spec.Tags = map[string]string{
+					fmt.Sprintf("%s-foo", ServerTagClusterPrefix): "1",
+					fmt.Sprintf("%s-foo", ServerTagRolePrefix):    "1",
+					fmt.Sprintf("%s-bar", ServerTagRolePrefix):    "2",
+				}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
+			})
+
+			It("should not match a key that only contains the prefix but does not start with it", func() {
+				spec := &machineProviderConfig.Spec
+				spec.Tags = map[string]string{
+					fmt.Sprintf("%s-foo", ServerTagClusterPrefix):       "1",
+					fmt.Sprintf("%s-foo", ServerTagRolePrefix):          "1",
+					fmt.Sprintf("extra-%s-foo", ServerTagClusterPrefix): "2",
+				}
+				err := validateMachineProviderConfig(machineProviderConfig).ToAggregate()
+				Expect(err).ToNot(HaveOccurred())
+			})
+
+			It("should fail if a tag key contains control characters", func() {
+				spec := &machineProviderConfig.Spec
+				spec.Tags = map[string]string{
+					fmt.Sprintf("%s-foo", ServerTagClusterPrefix): "1",
+					fmt.Sprintf("%s-foo", ServerTagRolePrefix):    "1",
+					"bad\x00key": "value",
+				}
+				err := validateMachineProviderConfig(machineProviderConfig)
+				Expect(err).To(ContainElement(invalidFieldErr("spec.tags")))
+			})
+		})
 		Context("#KeyName", func() {
 			It("should accept an empty value", func() {
 				spec := &machineProviderConfig.Spec
@@ -322,3 +470,11 @@ var _ = Describe("Validation", func() {
 		})
 	})
 })
+
+// invalidFieldErr returns a matcher that checks a *field.Error has FieldValueInvalid type for the given field path.
+func invalidFieldErr(fieldPath string) types.GomegaMatcher {
+	return PointTo(MatchFields(IgnoreExtras, Fields{
+		"Type":  BeEquivalentTo("FieldValueInvalid"),
+		"Field": Equal(fieldPath),
+	}))
+}
