@@ -8,8 +8,8 @@ require (
 	github.com/gardener/machine-controller-manager v0.64.0
 	github.com/google/uuid v1.6.0
 	github.com/gophercloud/gophercloud/v2 v2.16.0
-	github.com/onsi/ginkgo/v2 v2.40.2
-	github.com/onsi/gomega v1.47.2
+	github.com/onsi/ginkgo/v2 v2.40.4
+	github.com/onsi/gomega v1.47.5
 	github.com/prometheus/client_golang v1.25.0
 	github.com/spf13/pflag v1.1.0
 	go.uber.org/mock v0.6.0
